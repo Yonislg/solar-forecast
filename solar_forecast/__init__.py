@@ -1,0 +1,1 @@
+"""Rooftop solar production forecast."""

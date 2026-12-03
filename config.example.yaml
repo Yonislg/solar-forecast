@@ -1,0 +1,29 @@
+# Copy to config.yaml and fill in your own values.
+
+location:
+  # Either a Dutch address (looked up via PDOK) ...
+  address: "Dam 1, Amsterdam"
+  # ... or coordinates (these take priority if given):
+  # latitude: 52.3731
+  # longitude: 4.8926
+  altitude: 0
+
+timezone: Europe/Amsterdam
+
+system:
+  albedo: 0.2               # ground reflectivity (0.2 typical, ~0.8 with fresh snow)
+  inverter_efficiency: 0.96
+
+# One entry per roof face with panels.
+arrays:
+  - name: south
+    tilt: 35          # degrees from horizontal
+    azimuth: 180      # 0=N, 90=E, 180=S, 270=W
+    kwp: 3.6          # e.g. 9 panels x 400 Wp
+    inverter_kw: 3.0  # optional: AC limit (causes clipping if lower than kwp)
+    gamma_pdc: -0.0035  # optional: panel temperature coefficient (%/C / 100)
+    losses: 0.10      # optional: wiring, mismatch, soiling, degradation
+  # - name: west
+  #   tilt: 35
+  #   azimuth: 270
+  #   kwp: 2.0

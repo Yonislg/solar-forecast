@@ -1,0 +1,67 @@
+"""Physical PV model: weather forecast -> plane-of-array irradiance -> AC power."""
+from __future__ import annotations
+
+import pandas as pd
+import pvlib
+
+from .config import Config, Array
+
+
+def array_power(weather: pd.DataFrame, cfg: Config, arr: Array) -> pd.Series:
+    """AC power (W) of one roof array.
+
+    `weather` is indexed by UTC timestamps (period-start) and needs columns
+    ghi, dni, dhi (W/m2), temp_air (C), wind_speed (m/s).
+    """
+    # Values are averages over the period; evaluate sun position mid-period.
+    step = weather.index.to_series().diff().median()
+    times_mid = weather.index + step / 2
+    solpos = pvlib.solarposition.get_solarposition(
+        times_mid, cfg.latitude, cfg.longitude, altitude=cfg.altitude
+    )
+    solpos.index = weather.index
+
+    dni_extra = pvlib.irradiance.get_extra_radiation(weather.index)
+    poa = pvlib.irradiance.get_total_irradiance(
+        surface_tilt=arr.tilt,
+        surface_azimuth=arr.azimuth,
+        solar_zenith=solpos["apparent_zenith"],
+        solar_azimuth=solpos["azimuth"],
+        dni=weather["dni"],
+        ghi=weather["ghi"],
+        dhi=weather["dhi"],
+        dni_extra=dni_extra,
+        albedo=cfg.albedo,
+        model="perez",
+    )
+
+    # Incidence-angle (reflection) losses on the direct component.
+    aoi = pvlib.irradiance.aoi(arr.tilt, arr.azimuth,
+                               solpos["apparent_zenith"], solpos["azimuth"])
+    iam = pvlib.iam.martin_ruiz(aoi)
+    effective = (poa["poa_direct"].clip(lower=0) * iam
+                 + poa["poa_diffuse"].clip(lower=0)).fillna(0)
+
+    # Cell temperature (roof-mounted, close to roof: open rack would be cooler).
+    params = pvlib.temperature.TEMPERATURE_MODEL_PARAMETERS["sapm"]["close_mount_glass_glass"]
+    t_cell = pvlib.temperature.sapm_cell(
+        poa["poa_global"].fillna(0), weather["temp_air"], weather["wind_speed"], **params
+    )
+
+    pdc0 = arr.kwp * 1000
+    dc = pvlib.pvsystem.pvwatts_dc(effective, t_cell, pdc0, arr.gamma_pdc)
+    dc = dc * (1 - arr.losses)
+
+    pac0 = (arr.inverter_kw or arr.kwp) * 1000
+    ac = pvlib.inverter.pvwatts(dc, pdc0=pac0 / cfg.inverter_efficiency,
+                                eta_inv_nom=cfg.inverter_efficiency)
+    return ac.clip(lower=0).fillna(0)
+
+
+def forecast_power(weather: pd.DataFrame, cfg: Config) -> pd.DataFrame:
+    """Per-array and total AC power (W)."""
+    out = pd.DataFrame(index=weather.index)
+    for arr in cfg.arrays:
+        out[arr.name] = array_power(weather, cfg, arr)
+    out["total_w"] = out[[a.name for a in cfg.arrays]].sum(axis=1)
+    return out
