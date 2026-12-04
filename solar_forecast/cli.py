@@ -36,6 +36,7 @@ def plot(power: pd.DataFrame, tz: str, path: str) -> None:
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+    import matplotlib.dates as mdates
 
     local = power.copy()
     local.index = local.index.tz_convert(tz).tz_localize(None)
@@ -46,6 +47,8 @@ def plot(power: pd.DataFrame, tz: str, path: str) -> None:
         ax.legend(loc="upper left", frameon=False)
     else:
         ax.fill_between(local.index, local["total_w"] / 1000, alpha=0.8)
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%d-%m %H:%M"))
+    fig.autofmt_xdate()
     ax.set_ylabel("kW")
     ax.set_title("Solar production forecast")
     ax.spines[["top", "right"]].set_visible(False)
