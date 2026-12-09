@@ -226,3 +226,8 @@ __marimo__/
 config.yaml
 *.png
 *.csv
+
+# Evaluation data and output
+data/
+evaluation/
+.cache/

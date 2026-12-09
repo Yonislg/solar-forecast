@@ -49,3 +49,58 @@ def parse_open_meteo(payload: dict, resolution: str = "minutely_15") -> pd.DataF
     df[["ghi", "dni", "dhi"]] = df[["ghi", "dni", "dhi"]].fillna(0).clip(lower=0)
     df[["temp_air", "wind_speed"]] = df[["temp_air", "wind_speed"]].interpolate().bfill().ffill()
     return df
+
+
+# --- Historical weather, for evaluating the model against real production ---
+
+SATELLITE_URL = "https://satellite-api.open-meteo.com/v1/archive"
+ERA5_URL = "https://archive-api.open-meteo.com/v1/archive"
+PREVIOUS_RUNS_URL = "https://previous-runs-api.open-meteo.com/v1/forecast"
+
+_RAD = {k: v for k, v in _VARS.items() if v in ("ghi", "dni", "dhi")}
+_MET = {k: v for k, v in _VARS.items() if v in ("temp_air", "wind_speed")}
+
+
+def _get_hourly(url: str, lat: float, lon: float, start: str, end: str,
+                var_map: dict[str, str]) -> pd.DataFrame:
+    resp = requests.get(
+        url,
+        params={
+            "latitude": lat, "longitude": lon,
+            "start_date": start, "end_date": end,
+            "hourly": ",".join(var_map),
+            "wind_speed_unit": "ms", "timezone": "UTC",
+        },
+        timeout=60,
+    )
+    resp.raise_for_status()
+    block = resp.json()["hourly"]
+    idx = pd.to_datetime(block["time"], utc=True) - pd.Timedelta(hours=1)  # period-start
+    return pd.DataFrame({new: block[old] for old, new in var_map.items()}, index=idx).astype(float)
+
+
+def _clean(df: pd.DataFrame) -> pd.DataFrame:
+    df[["ghi", "dni", "dhi"]] = df[["ghi", "dni", "dhi"]].fillna(0).clip(lower=0)
+    df[["temp_air", "wind_speed"]] = df[["temp_air", "wind_speed"]].interpolate().bfill().ffill()
+    return df
+
+
+def fetch_observed(lat: float, lon: float, start: str, end: str) -> pd.DataFrame:
+    """Measured weather: satellite irradiance (EUMETSAT) + ERA5 temperature and wind.
+
+    Use this to test the PV model itself, with weather-forecast error removed.
+    Dates are 'YYYY-MM-DD' (UTC). Hourly.
+    """
+    rad = _get_hourly(SATELLITE_URL, lat, lon, start, end, _RAD)
+    met = _get_hourly(ERA5_URL, lat, lon, start, end, _MET)
+    return _clean(rad.join(met, how="left"))
+
+
+def fetch_day_ahead(lat: float, lon: float, start: str, end: str) -> pd.DataFrame:
+    """The forecast as it stood ~24 h before each hour (Open-Meteo previous runs).
+
+    Use this to see the total error you get in practice when planning a day ahead.
+    Archived from about 2024. Hourly.
+    """
+    var_map = {f"{k}_previous_day1": v for k, v in _VARS.items()}
+    return _clean(_get_hourly(PREVIOUS_RUNS_URL, lat, lon, start, end, var_map))

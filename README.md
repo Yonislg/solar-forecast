@@ -34,3 +34,27 @@ Run tests with `pytest`.
 - No shading yet (trees, neighbours, chimneys) – forecasts are optimistic for shaded roofs.
 - Roof geometry is entered by hand; automatic extraction from 3D BAG / AHN is planned.
 - Single deterministic forecast; no uncertainty band yet.
+
+## Evaluating against real production
+
+Export your production history (e.g. from the Growatt portal, 5-minute power data)
+as CSV/Excel into a folder, then:
+
+```bash
+python -m solar_forecast.evaluate --actuals data/growatt/
+```
+
+This compares the model with your measurements using two weather sources:
+
+- **observed** – satellite irradiance + reanalysis temperature: shows the error of the
+  PV model itself.
+- **day-ahead** – the forecast as it stood ~24 h earlier (archived from 2024): the
+  error you get in practice when planning.
+
+The report shows bias and daily/hourly errors, the effect of switching off individual
+model steps (Perez, IAM, temperature, clipping), errors by sky condition and month, and
+the actual/model ratio per hour on clear days, where shading shows up as dips.
+Output: `evaluation/comparison_hourly.csv`, `daily_scatter.png`, `daily_timeseries.png`.
+
+Columns are auto-detected; if that fails use `--time-col`, `--power-col` or
+`--energy-col` (with `--energy-cumulative` for a running daily total).
