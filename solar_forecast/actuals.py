@@ -56,7 +56,10 @@ def load_actuals(path: str | Path, tz: str = "Europe/Amsterdam",
 
     tcol = time_col or next((c for c in df.columns
                              if re.search(r"time|tijd|date|datum", str(c), re.I)), df.columns[0])
-    t = pd.to_datetime(df[tcol], dayfirst=dayfirst, errors="coerce")
+    # ISO dates (YYYY-MM-DD, as written by growatt.py) first; otherwise day-first.
+    t = pd.to_datetime(df[tcol], format="ISO8601", errors="coerce")
+    if t.isna().mean() > 0.5:
+        t = pd.to_datetime(df[tcol], dayfirst=dayfirst, errors="coerce")
     if t.dt.tz is None:
         t = t.dt.tz_localize(tz, ambiguous="NaT", nonexistent="NaT")
     df = df.assign(_t=t.dt.tz_convert("UTC")).dropna(subset=["_t"])

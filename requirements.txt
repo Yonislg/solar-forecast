@@ -4,3 +4,5 @@ requests>=2.31
 pyyaml>=6.0
 matplotlib>=3.8
 pytest>=8.0
+growattServer>=2.3.2
+python-dotenv>=1.0

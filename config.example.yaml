@@ -27,3 +27,11 @@ arrays:
   #   tilt: 35
   #   azimuth: 270
   #   kwp: 2.0
+
+# Growatt inverter (MIN, token API). Token goes in .env as GROWATT_API_TOKEN.
+growatt:
+  # plant_id: "1234567"      # optional: found automatically
+  # device_sn: "ABC1234567"  # optional: found automatically
+  strings:                   # which inverter string feeds which array
+    ppv1: east
+    ppv2: west

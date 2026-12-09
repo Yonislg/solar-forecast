@@ -231,3 +231,9 @@ config.yaml
 data/
 evaluation/
 .cache/
+
+# Growatt test output (contains serial numbers)
+/energy_data.json
+/energy_history.json
+/inverter_data.json
+/settings_data.json

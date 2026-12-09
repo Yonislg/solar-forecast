@@ -58,3 +58,18 @@ Output: `evaluation/comparison_hourly.csv`, `daily_scatter.png`, `daily_timeseri
 
 Columns are auto-detected; if that fails use `--time-col`, `--power-col` or
 `--energy-col` (with `--energy-cumulative` for a running daily total).
+
+## Downloading Growatt data
+
+For a Growatt MIN inverter with an API token (put it in `.env` as `GROWATT_API_TOKEN`):
+
+```bash
+python -m solar_forecast.growatt --start 2026-12-01 --end 2026-12-08 --plot strings.png
+```
+
+This saves one CSV per day in `data/growatt/` (5-minute AC power, DC power and voltage
+per string, inverter temperature, in local time) plus the full API records in
+`data/growatt/raw/`. Days already downloaded are skipped. `--plot` draws the power per
+string, to check which string belongs to which roof face (`growatt.strings` in
+`config.yaml`). The evaluation reads these files directly:
+`python -m solar_forecast.evaluate --actuals data/growatt/`.
